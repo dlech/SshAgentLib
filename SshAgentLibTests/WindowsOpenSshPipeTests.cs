@@ -54,6 +54,40 @@ namespace dlech.SshAgentLibTests
         }
 
         [Test, NonParallelizable]
+        public void TestThatClientsLeavingImmediatelyDoNotStopServer()
+        {
+            using (
+                new WindowsOpenSshPipe(
+                    (s, p) =>
+                    {
+                        if (s.ReadByte() == 42)
+                        {
+                            s.WriteByte(42);
+                        }
+                    }
+                )
+            )
+            {
+                // Some of these leave after the server creates a pipe instance
+                // but before it starts waiting for a connection.
+                for (var i = 0; i < 100; i++)
+                {
+                    using (var client = new NamedPipeClientStream(pipeName))
+                    {
+                        client.Connect(1000);
+                    }
+                }
+
+                using (var client = new NamedPipeClientStream(pipeName))
+                {
+                    client.Connect(1000);
+                    client.WriteByte(42);
+                    Assert.That(client.ReadByte(), Is.EqualTo(42));
+                }
+            }
+        }
+
+        [Test, NonParallelizable]
         public void TestThatDisposingWhileClientIsConnectedWorks()
         {
             var callbackEvent = new AutoResetEvent(false);

@@ -12,6 +12,8 @@
 - Fixed using incorrect unmanaged memory free function in `PageantClient.SendMessage()`.
 - Fixed `PageantAgent.Dispose()` returning before all resources have been freed.
 - Fixed `WindowsOpenSshPipe` starting a new server after `Dispose()`.
+- Fixed `WindowsOpenSshPipe` no longer listening after a client disconnects before the
+  server starts waiting for it.
 
 ## Removed
 - Removed Qt widgets.

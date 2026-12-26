@@ -23,6 +23,7 @@ namespace dlech.SshAgentLib
     {
         private const string agentPipeId = "openssh-ssh-agent";
         private const int bufferSize = 5 * 1024; // 5 KiB
+        private const int errorNoData = unchecked((int)0x800700E8); // HRESULT for ERROR_NO_DATA
 
         private readonly CancellationTokenSource cancelSource;
         private readonly List<Task> listenerTasks = new List<Task>();
@@ -72,8 +73,8 @@ namespace dlech.SshAgentLib
                 )
             );
 
-            using (
-                var server = new NamedPipeServerStream(
+            NamedPipeServerStream createServer() =>
+                new NamedPipeServerStream(
                     agentPipeId,
                     PipeDirection.InOut,
                     NamedPipeServerStream.MaxAllowedServerInstances,
@@ -82,10 +83,34 @@ namespace dlech.SshAgentLib
                     bufferSize,
                     bufferSize,
                     security
-                )
-            )
+                );
+
+            var server = createServer();
+
+            try
             {
-                await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                while (true)
+                {
+                    try
+                    {
+                        await server
+                            .WaitForConnectionAsync(cancellationToken)
+                            .ConfigureAwait(false);
+                        break;
+                    }
+                    catch (IOException ex) when (ex.HResult == errorNoData)
+                    {
+                        // A client connected and disconnected again before we
+                        // started waiting. This instance can't be reused, so
+                        // replace it. The new one is created first so that the
+                        // pipe never ceases to exist.
+                        Debug.WriteLine("Windows OpenSSH Pipe client left before it was accepted");
+                        var oldServer = server;
+                        server = createServer();
+                        oldServer.Dispose();
+                    }
+                }
+
                 Debug.WriteLine("Received Windows OpenSSH Pipe client connection");
 
                 lock (listenerTasks)
@@ -125,6 +150,10 @@ namespace dlech.SshAgentLib
                     // The SSH client process is gone! Nothing we can do ...
                     Debug.WriteLine($"OpenSSH pipe client already exited (PID: {clientPid})");
                 }
+            }
+            finally
+            {
+                server.Dispose();
             }
         }
 
