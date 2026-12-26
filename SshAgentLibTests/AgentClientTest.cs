@@ -361,7 +361,8 @@ namespace SshAgentLibTests
                     || key.Algorithm == PublicKeyAlgorithm.EcdsaSha2Nistp521CertV1
                 )
                 {
-                    Assert.That(signature.Length, Is.AtLeast(key.Size / 4 + 8));
+                    // r and s are encoded without leading zeros; allow for up to 4 zero bytes
+                    Assert.That(signature.Length, Is.AtLeast(key.Size / 4 + 4));
                     Assert.That(signature.Length, Is.AtMost(key.Size / 4 + 10));
 
                     var parser = new BlobParser(signature);
