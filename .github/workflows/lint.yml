@@ -4,6 +4,9 @@ jobs:
   check_formatting:
     runs-on: ubuntu-latest
     name: Check Formatting
+    env:
+      # CSharpier 0.20 targets .NET 6, which the runner no longer has
+      DOTNET_ROLL_FORWARD: Major
     steps:
       - uses: actions/checkout@v4
       - run: dotnet tool restore
