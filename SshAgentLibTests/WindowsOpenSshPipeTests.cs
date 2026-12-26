@@ -4,6 +4,7 @@
 using System.IO;
 using System.IO.Pipes;
 using System.Threading;
+using System.Threading.Tasks;
 using dlech.SshAgentLib;
 using NUnit.Framework;
 
@@ -81,6 +82,25 @@ namespace dlech.SshAgentLibTests
                     Assert.That(() => client.WriteByte(0), Throws.TypeOf<IOException>());
                 }
             }
+        }
+
+        [Test, NonParallelizable]
+        public void TestThatDisposingRightAfterClientConnectsWorks()
+        {
+            var task = Task.Run(() =>
+            {
+                // A deadlock depends on timing, so try many times.
+                for (var i = 0; i < 500; i++)
+                {
+                    using (var client = new NamedPipeClientStream(pipeName))
+                    using (new WindowsOpenSshPipe((s, p) => { }))
+                    {
+                        client.Connect(1000);
+                    }
+                }
+            });
+
+            Assert.That(task.Wait(10000), "Dispose() should not deadlock");
         }
     }
 }

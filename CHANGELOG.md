@@ -11,6 +11,7 @@
 ## Fixed
 - Fixed using incorrect unmanaged memory free function in `PageantClient.SendMessage()`.
 - Fixed `PageantAgent.Dispose()` returning before all resources have been freed.
+- Fixed `WindowsOpenSshPipe.Dispose()` deadlocking when a client is connecting.
 - Fixed `WindowsOpenSshPipe` starting a new server after `Dispose()`.
 
 ## Removed

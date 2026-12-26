@@ -130,29 +130,24 @@ namespace dlech.SshAgentLib
 
         public void Dispose()
         {
+            Task[] tasks;
+
             lock (listenerTasks)
             {
-                // allow multiple calls to dispose
-                if (listenerTasks.Count == 0)
-                {
-                    return;
-                }
-
+                // no new listeners are added after this
                 cancelSource.Cancel();
+                tasks = listenerTasks.ToArray();
+            }
 
-                foreach (var task in listenerTasks)
-                {
-                    try
-                    {
-                        task.Wait();
-                    }
-                    catch (AggregateException)
-                    {
-                        // expected since we just canceled the task
-                    }
-                }
-
-                listenerTasks.Clear();
+            try
+            {
+                // This has to be done without holding the lock since a listener
+                // that has just accepted a connection needs it to finish.
+                Task.WaitAll(tasks);
+            }
+            catch (AggregateException)
+            {
+                // expected since we just canceled the tasks
             }
 
             Debug.WriteLine("Stopped Windows OpenSSH Pipe");
